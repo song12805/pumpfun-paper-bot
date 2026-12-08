@@ -36,6 +36,22 @@
 // only ~16 coins in the 05:45-11:45 UTC-equivalent slice, so the 20-coin
 // guardrail and a positive final-window PnL are both real risks on the unseen
 // 6h final window; this is the best configuration found and the entry is free.
+//
+// How this bot makes its money, in plain terms:
+//   It waits for a launch to prove strangers actually want it: the bonding
+//   curve must already hold at least two SOL of real money, the launch must
+//   still be young (inside a thousand slots), and the person who created it
+//   must not have cashed out any of their own tokens yet. Only then does it
+//   risk a tenth of a SOL, and it never holds more than five coins at once.
+//   Once in, it gives the position room to run: there is no fixed profit
+//   target to sell into. It leaves only when the price has fallen forty
+//   percent from what it paid, when it has first risen half as much again and
+//   then given back forty percent from its best mark, when the creator sells
+//   while the bot still holds, or when the curve finishes or the window ends.
+//   It never adds to a winner, never dumps a coin just because it has sat
+//   still or been held a while, and never trades for the sake of trading:
+//   in this market the average extra trade loses money, so the whole profit
+//   comes from sitting still on the one or two coins that actually run.
 
 import { BPS, type BotState, type Batch, type OrderInput, type Pubkey } from './vendor/makefun-bot.ts';
 
@@ -386,6 +402,8 @@ export function createStrategy(params: Params = DEFAULT_PARAMS): Strategy {
       }
       const k = pieces();
 
+      // Exits are decided before any new buying, so a coin being sold is never
+      // bought again in the same batch.
       // Exits first.
       for (const [mint, pos] of state.positions) {
         if (orders.length >= cap) break;
@@ -435,6 +453,8 @@ export function createStrategy(params: Params = DEFAULT_PARAMS): Strategy {
         if (c !== undefined) c.done = true;
       }
 
+      // Only coins that pass every filter above get fresh money, one small
+      // stake each, and never more than five open at once.
       // Entries and adds.
       let free = state.freeCashLamports() - tx * BigInt(orders.length);
       // Leave room in the reply for the split pieces of an exit next to new buys.
